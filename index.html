@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RIC Fitness</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#111315"><meta name="apple-mobile-web-app-capable" content="yes">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Rick Fitness: iron-gym dark. Competition plate colours mark the macros. Phone-first, bottom tabs. */
+:root{color-scheme:dark;--floor:#111315;--iron:#1b1f23;--steel:#2e353c;--chalk:#f1f0ea;--dim:#98a2ab;--red:#e5383b;--blue:#3a86ff;--yellow:#ffc53a;--green:#35b86b;--white:#d9dde1;--disp:'Big Shoulders Display',Impact,sans-serif;--body:'Barlow',system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--floor);color:var(--chalk);font:16px/1.45 var(--body);padding:0 16px 96px}
+main,header{max-width:620px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:14px;padding-bottom:10px;border-bottom:3px solid var(--red)}
+h1{font:900 34px/1 var(--disp);text-transform:uppercase;letter-spacing:1px}h1 b{color:var(--red)}
+h2{font:900 24px/1.1 var(--disp);text-transform:uppercase;letter-spacing:.5px;margin:22px 0 8px}
+h3{font:700 19px/1.2 var(--disp);text-transform:uppercase;letter-spacing:.5px}
+.day{display:flex;align-items:center;gap:6px;font-weight:600;font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit;border-radius:8px}
+button{background:var(--steel);border:0;padding:9px 14px;font-weight:600;cursor:pointer}
+button.go{background:var(--red);color:#fff;font:700 18px var(--disp);text-transform:uppercase;letter-spacing:1px}
+button.x{background:none;color:var(--dim);padding:4px 8px}
+:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+input,select,textarea{background:var(--floor);border:1px solid var(--steel);padding:9px 10px;width:100%;min-width:0}
+label{display:block;font-size:13px;color:var(--dim)}
+.card{background:var(--iron);border-top:2px solid var(--steel);border-radius:10px;padding:14px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--steel)}
+.row:last-child{border:0}.row>span:first-child{min-width:0;overflow-wrap:anywhere}
+small,.dim{color:var(--dim);font-size:13px}
+.num{font:900 30px/1 var(--disp);font-variant-numeric:tabular-nums}
+.big{font-size:64px}
+.up{color:var(--green);font-weight:700}.down{color:var(--red);font-weight:700}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0b0c0e;border-top:1px solid var(--steel);z-index:2}
+nav button{flex:1;background:none;border-radius:0;padding:14px 2px 18px;font:700 17px var(--disp);text-transform:uppercase;color:var(--dim);border-top:3px solid transparent}
+nav button[aria-current=page]{color:var(--chalk);border-top-color:var(--red)}
+section[hidden]{display:none}
+</style>
+<header>
+  <h1>RIC <b>Fitness</b></h1>
+  <div class="day"><button id="prev" aria-label="Previous day">‹</button><span id="dayLabel">Today</span><button id="next" aria-label="Next day">›</button></div>
+</header>
+<main>
+<p class="card" id="warn" hidden role="alert"></p>
+
+<style>
+.bar{display:flex;align-items:center;height:64px;margin:10px 0 4px}
+.sleeve{flex:1;height:12px;background:linear-gradient(#cfd4d9,#6d757d);display:flex;align-items:center;gap:3px;padding-left:4px;border-radius:0 4px 4px 0}
+.collar{width:14px;height:28px;background:#aeb5bc;border-radius:3px}
+.grip{width:34px;height:8px;background:repeating-linear-gradient(90deg,#8b939b 0 2px,#5d646b 2px 4px)}
+.plate{width:100%;max-width:22px;height:60px;border-radius:4px;background:var(--steel)}
+.plate.on{background:var(--red)}.over .plate.on{background:var(--yellow)}
+.meter{height:8px;background:var(--steel);border-radius:4px;overflow:hidden;margin-top:6px}.meter i{display:block;height:100%}
+</style>
+<section id="s-home">
+  <h2 id="hello">Today's load</h2>
+  <div class="card">
+    <div><span class="num big" id="eaten">0</span> <span class="dim" id="goalText"></span></div>
+    <div class="bar" id="barbell" aria-hidden="true"></div>
+    <small>Each plate is 10% of your calorie target.</small>
+  </div>
+  <div class="grid" id="macros"></div>
+  <div class="grid" id="stats"></div>
+
+  <h2>Water and weight</h2>
+  <div class="card"><div class="row"><span>Water<br><small id="waterText"></small></span><span><button id="wMinus" aria-label="Remove a glass">−</button> <button id="wPlus">+ Glass</button></span></div>
+  <form id="weightForm" class="row"><span><input id="wToday" type="number" min="25" max="300" step="0.1" required aria-label="Body weight in kg" placeholder="Weight today, kg"></span><button>Save</button></form>
+  <small id="weightText"></small></div>
+  <h2>Calories burned</h2>
+  <form class="card" id="burnForm">
+    <div class="grid">
+      <label>Activity<select id="bType"><option value="walk">Walking (minutes)</option><option value="steps">Walking (steps)</option><option value="gym">Gym session (minutes)</option></select></label>
+      <label><span id="bAmtLabel">Minutes</span><input id="bAmt" type="number" min="1" max="100000" inputmode="numeric" required></label>
+      <label id="bIntWrap">Effort<select id="bInt"></select></label>
+      <label>Watch reading, kcal<input id="bKcal" type="number" min="0" max="10000" inputmode="numeric" placeholder="optional"></label>
+    </div>
+    <button class="go">Add burn</button>
+    <p><small>Without a watch reading, this is an estimate from your body weight.</small></p>
+  </form>
+  <div class="card" id="burnList"></div>
+</section>
+
+<section id="s-food" hidden>
+  <h2>Add food</h2>
+  <form class="card" id="foodForm">
+    <label>Search<input id="fSearch" type="search" placeholder="roti, paneer, maggi, or a barcode number" autocomplete="off"></label>
+    <p style="margin-top:8px"><button type="button" id="online">Search packaged foods online</button> <span id="oMsg" class="dim" role="status"></span></p>
+    <div class="grid" style="margin-top:8px">
+      <label>Food<select id="fPick"></select></label>
+      <label>Servings<input id="fQty" type="number" value="1" min="0.1" max="50" step="any" inputmode="decimal" required></label>
+      <label>Meal<select id="fMeal"><option>Breakfast</option><option>Lunch</option><option>Snack</option><option>Dinner</option></select></label>
+    </div>
+    <p id="fInfo" class="dim" style="margin-bottom:8px"></p>
+    <button class="go">Add food</button>
+  </form>
+  <details class="card"><summary>Food not listed? Create it</summary>
+    <form id="customForm" style="margin-top:10px">
+      <label>Name<input id="cName" required maxlength="60"></label>
+      <div class="grid" style="margin-top:8px">
+        <label>Calories<input id="cK" type="number" min="0" step="any" required></label>
+        <label>Protein g<input id="cP" type="number" min="0" step="any"></label>
+        <label>Carbs g<input id="cC" type="number" min="0" step="any"></label>
+        <label>Fat g<input id="cF" type="number" min="0" step="any"></label>
+        <label>Fiber g<input id="cFi" type="number" min="0" step="any"></label>
+      </div>
+      <button>Save food</button> <small>Enter values for one serving, from the pack label.</small>
+    </form>
+  </details>
+  <h2>Eaten</h2>
+  <div class="card" id="foodList"></div>
+  <small>Built-in values are approximate. Packaged food data comes from <a href="https://world.openfoodfacts.org" style="color:inherit">Open Food Facts</a> (ODbL) and is added by volunteers, so check it against the label.</small>
+</section>
+
+<style>
+.chart{display:flex;align-items:flex-end;gap:6px;height:130px;margin-top:8px}
+.chart div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--dim);min-width:0}
+.chart i{display:block;width:100%;background:var(--steel);border-radius:3px 3px 0 0;margin:3px 0}
+.chart div:last-child i{background:var(--red)}
+</style>
+<section id="s-gym" hidden>
+  <h2>Log a lift</h2>
+  <form class="card" id="liftForm">
+    <label>Exercise<input id="lName" list="exList" required maxlength="60" placeholder="Barbell squat" autocomplete="off"></label><datalist id="exList"></datalist>
+    <div class="grid" style="margin-top:8px">
+      <label>Weight kg<input id="lW" type="number" min="0" max="1000" step="any" inputmode="decimal" required></label>
+      <label>Reps<input id="lR" type="number" min="1" max="200" inputmode="numeric" required></label>
+      <label>Sets<input id="lS" type="number" min="1" max="30" value="1" inputmode="numeric" required></label>
+    </div>
+    <button class="go">Log sets</button> <small>Use 0 kg for bodyweight moves.</small>
+  </form>
+  <div class="card" id="liftList"></div>
+  <h2>This week vs last week</h2>
+  <div class="grid" id="weekStats"></div>
+  <div class="card" id="exProgress"></div>
+  <div class="card"><h3>Weight lifted, last 8 weeks</h3><div class="chart" id="chart"></div><small>Tonnes per week (weight × reps × sets).</small></div>
+</section>
+
+<style>
+.chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:4px}.chips button{white-space:nowrap}.chips button[aria-pressed=true]{background:var(--red);color:#fff}
+.vid{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;margin:8px 0;background:#000;overflow:hidden}
+.vid img,.vid iframe{width:100%;height:100%;border:0;object-fit:cover;display:block}
+.vid span{position:absolute;inset:0;margin:auto;width:62px;height:44px;border-radius:12px;background:var(--red);display:grid;place-items:center;color:#fff}
+.yt{color:var(--dim);font-size:13px}
+details summary{cursor:pointer;font-weight:600}
+.ex{padding:10px 0;border-bottom:1px solid var(--steel)}.ex:last-child{border:0}
+</style>
+<section id="s-learn" hidden>
+  <h2>Exercise videos</h2>
+  <div id="chips" class="chips"></div>
+  <div id="videos"></div>
+  <h2>Workout plans</h2>
+  <label>Pick a plan<select id="plan"></select></label>
+  <div id="planBody" style="margin-top:10px"></div>
+  <h2>Posing</h2>
+  <div id="poses"></div>
+  <small>Videos play from YouTube and belong to their creators. RIC Fitness is not affiliated with them.</small>
+</section>
+
+<section id="s-me" hidden>
+  <h2>My account</h2>
+  <div class="card">
+    <form id="authForm" hidden>
+      <label>Email<input id="email" type="email" autocomplete="email" required></label>
+      <label style="margin:8px 0">Password<input id="pass" type="password" autocomplete="current-password" minlength="6" required></label>
+      <button class="go">Sign in</button> <button type="button" id="signUp">Create account</button> <button type="button" class="x" id="forgot">Forgot password?</button>
+    </form>
+    <div id="signedIn" class="row" hidden><span id="who"></span><button id="signOut">Sign out</button></div>
+    <p id="cMsg" class="dim" role="status"></p>
+  </div>
+  <h2>My targets</h2>
+  <form class="card" id="meForm">
+    <div class="grid">
+      <label>Name<input id="mName" maxlength="30"></label>
+      <label>Body weight kg<input id="mWt" type="number" min="25" max="300" step="any" required></label>
+      <label>Calories<input id="mK" type="number" min="1200" max="7000" required></label>
+      <label>Protein g<input id="mP" type="number" min="0" max="500" required></label>
+      <label>Carbs g<input id="mC" type="number" min="0" max="1000" required></label>
+      <label>Fat g<input id="mF" type="number" min="0" max="300" required></label>
+      <label>Fiber g<input id="mFi" type="number" min="0" max="150" required></label>
+    </div>
+    <button class="go">Save targets</button> <span id="meMsg" class="up" role="status"></span>
+    <p><small>The starting numbers are placeholders. Ask a doctor or dietitian what suits you.</small></p>
+  </form>
+  <h2>Backup</h2>
+  <div class="card">
+    <p class="dim">A spare copy of your logs that you can keep yourself.</p>
+    <p style="margin:10px 0"><button id="copy">Copy my backup</button></p>
+    <label>Backup text<textarea id="backup" rows="4" placeholder="Paste a backup here to restore it"></textarea></label>
+    <p style="margin-top:8px"><button id="restore">Restore backup</button> <span id="bMsg" role="status"></span></p>
+  </div>
+</section>
+</main>
+<nav>
+  <button data-tab="home" aria-current="page">Today</button><button data-tab="food">Food</button><button data-tab="gym">Gym</button><button data-tab="learn">Train</button><button data-tab="me">Me</button>
+</nav>
+
+<script src="config.js"></script>
+<script src="foods.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const KEY='ricfitness.v1';
+const fresh=()=>({me:{name:'',wt:70,k:2200,p:110,c:270,f:70,fi:30},food:[],burn:[],lift:[],custom:[],water:{},weights:{}});
+let db=fresh(),locked=false;
+function clean(o){ // accept only well-formed data
+  const d=fresh(),num=v=>Number.isFinite(+v)?+v:0,date=v=>/^\d{4}-\d\d-\d\d$/.test(v);
+  if(!o||typeof o!=='object'||!Array.isArray(o.food)||!Array.isArray(o.lift)||!Array.isArray(o.burn))throw 1;
+  for(const k in d.me)if(o.me&&o.me[k]!=null)d.me[k]=k==='name'?String(o.me[k]):num(o.me[k]);
+  const food=x=>({id:String(x.id),n:String(x.n),k:num(x.k),p:num(x.p),c:num(x.c),f:num(x.f),fi:num(x.fi),x:typeof x.x==='string'?x.x:''});
+  d.food=o.food.filter(x=>date(x.d)).map(x=>({...food(x),d:x.d,meal:String(x.meal),q:num(x.q)}));
+  d.custom=(Array.isArray(o.custom)?o.custom:[]).map(food);
+  d.burn=o.burn.filter(x=>date(x.d)).map(x=>({id:String(x.id),d:x.d,type:String(x.type),amt:num(x.amt),kcal:num(x.kcal)}));
+  d.lift=o.lift.filter(x=>date(x.d)).map(x=>({id:String(x.id),d:x.d,n:String(x.n),w:num(x.w),r:num(x.r),s:num(x.s)}));
+  for(const key of ['water','weights'])for(const [k,v] of Object.entries(o[key]||{}))if(date(k))d[key][k]=num(v);
+  return d;
+}
+function load(){
+  try{const raw=localStorage.getItem(KEY);if(raw)db=clean(JSON.parse(raw));}
+  catch(e){locked=true;warn('Saved data could not be read, so new entries will not be saved. Try another browser.');}
+}
+function warn(t){$('warn').textContent=t;$('warn').hidden=false;}
+function save(){
+  if(!locked)try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){warn('This browser is blocking storage. Entries will vanish when you close the page.');}
+  render();window.onSaved&&window.onSaved();
+}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const parse=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const monday=d=>add(d,-((d.getDay()+6)%7));
+let picked=null; // null = follow today
+const day=()=>picked||iso(new Date());
+const fmt=n=>Math.round(n).toLocaleString('en-IN');
+
+const FOODS=FOOD_DATA.trim().split('\n').map((l,i)=>{const [n,k,p,c,f,fi]=l.split('|');return{id:'b'+i,n,k:+k,p:+p,c:+c,f:+f,fi:+fi}});
+let found=[];
+const allFoods=()=>[...found,...db.custom,...FOODS];
+function foodOptions(keep){
+  const q=$('fSearch').value.trim().toLowerCase(),list=allFoods().filter(x=>found.includes(x)||q.split(/\s+/).every(w=>x.n.toLowerCase().includes(w)));
+  $('fPick').innerHTML=list.map(x=>`<option value="${esc(x.id)}">${esc(x.n)}</option>`).join('')||'<option value="">No match, create it below</option>';
+  if(keep&&list.some(x=>x.id===keep))$('fPick').value=keep;
+  foodInfo();
+}
+function foodInfo(){
+  const f=allFoods().find(x=>x.id===$('fPick').value),q=+$('fQty').value||0;
+  $('fInfo').textContent=f?`${fmt(f.k*q)} kcal · P ${fmt(f.p*q)} · C ${fmt(f.c*q)} · F ${fmt(f.f*q)} · Fiber ${fmt(f.fi*q)} g${f.x?' · per 100 g: '+f.x:''}`:'';
+}
+
+const EFFORT={walk:[['Easy stroll',2.8],['Normal',3.5],['Brisk',4.3]],gym:[['Light',3.5],['Moderate',5],['Hard',6]]};
+function burnFields(){
+  const t=$('bType').value;
+  $('bAmtLabel').textContent=t==='steps'?'Steps':'Minutes';
+  $('bIntWrap').hidden=t==='steps';
+  $('bInt').innerHTML=(EFFORT[t]||[]).map(([n,m],i)=>`<option value="${m}"${i===1?' selected':''}>${n}</option>`).join('');
+}
+
+// name|group|YouTube id|creator|form cue
+const EX=Object.fromEntries(`Bench press|Chest|ptpmRrzRtWQ|Jeff Nippard|Feet planted, shoulder blades pinned, touch the chest under control.
+Upper chest press|Chest|-iWjdKWNpNg|Jeff Nippard|Keep shoulder blades back and use a controlled lower.
+Cable fly|Chest|ETtXO4FW1EU||Soft elbows, hug wide and squeeze.
+Pull-up|Back|Hdc7Mw6BIEE|Jeff Nippard|Start from a dead hang and pull your chest up.
+Lat pulldown|Back|O94yEoGXtBY|Jeff Nippard|Drive elbows down without swinging.
+Dumbbell row|Back|djKXLt7kv7Q|Jeff Nippard|Keep your torso still and pull toward the hip.
+Chest-supported row|Back|gdoaioGPXfE||Chest stays on the pad.
+Deadlift|Back|VL5Ab0T07e4|Jeff Nippard|Pull the slack out first and keep the bar close.
+Sumo deadlift|Back|XsrD5y8EIKU|Jeff Nippard|Knees out, chest up as the bar leaves the floor.
+Overhead press|Shoulders|_RlRDWO2jfg|Jeff Nippard|Squeeze glutes and abs, press up and slightly back.
+Lateral raise|Shoulders|ssAo_xwFt5c||Lead with the elbows.
+Face pull|Shoulders|0Po47vvj9g4||Pull to your forehead with elbows high.
+Shoulder exercise rankings|Shoulders|SgyUoY0IZ7A|Jeff Nippard|Compare 20 options before you pick one.
+Barbell squat|Legs|PPmvh7gBTi0|Jeff Nippard|Brace first, keep the bar over mid-foot.
+Romanian deadlift|Legs|_oyxCn2iSjU|Jeff Nippard|Soft knees, hips back until hamstrings stretch.
+Bulgarian split squat|Legs|-4LVK1crLSw|Dr. Aaron Horschig|Front foot far enough forward to sit straight down.
+Hack squat|Legs|-lAnEGH2blE||Keep your back flat on the pad.
+Leg press|Legs|Z7W8bA-_WZA||Do not let your hips lift off the pad.
+Leg curl|Legs|sjbUrPPCGTo||Full stretch to full squeeze.
+Hip thrust|Legs|gr8O0iEIWVo||Tuck your chin and squeeze at the top.
+Calf raise|Legs|4HQ8Am9IuME||Pause in the deep stretch.
+Bayesian curl|Arms|aeS38n_Ht6A||Elbow stays behind your body.
+Hammer curl|Arms|CFBZ4jN1CMI||Palms face each other, no swinging.
+Triceps pushdown|Arms|w_viR9hVi4A||Elbows pinned by your sides.
+Skull crusher|Arms|TKwgxRb5Ao8||Upper arms stay still.
+Overhead cable extension|Arms|ny7Xx1CYkVg||Stretch fully behind your head.
+Hanging leg raise|Abs|zll3yV6hLcg||Curl your pelvis up, avoid swinging.
+Cable crunch|Abs|kc0PRn372lo||Curl your spine, keep hips still.`.split('\n').map(l=>{const [n,g,v,by,cue]=l.split('|');return[n,{g,v,by,cue}]}));
+let group='Chest';
+const video=(id,title)=>`<button class="vid" data-play="${id}" data-title="${title}" aria-label="Play ${title}"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy"><span>▶</span></button><a class="yt" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">Not playing? Open in YouTube</a>`;
+function stopVideos(){document.querySelectorAll('.vid iframe').forEach(f=>{const b=f.parentElement;b.innerHTML=b.dataset.html})}
+function play(b){stopVideos();b.dataset.html=b.innerHTML;b.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${b.dataset.play}?autoplay=1&playsinline=1&rel=0" title="${b.dataset.title}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}
+function drawVideos(){
+  $('chips').innerHTML=[...new Set(Object.values(EX).map(x=>x.g))].map(g=>`<button data-group="${g}" aria-pressed="${g===group}">${g}</button>`).join('');
+  $('videos').innerHTML=Object.entries(EX).filter(([,x])=>x.g===group).map(([n,x])=>`<div class="card"><h3>${n}</h3><small>${x.by?x.by+' · ':''}${x.cue}</small>${video(x.v,n)}${n.includes('rankings')?'':` <button data-log="${n}" style="float:right">Log it</button>`}</div>`).join('');
+}
+const PLANS={
+ 'Full body, 3 days (beginner)':{'Day A':['Barbell squat 3×6–8','Bench press 3×6–8','Dumbbell row 3×8–10','Hammer curl 2×10–12'],'Day B':['Deadlift 3×5','Overhead press 3×6–8','Lat pulldown 3×8–10','Triceps pushdown 2×10–12'],'Day C':['Leg press 3×10–12','Upper chest press 3×8–10','Romanian deadlift 3×8–10','Lateral raise 3×12–15']},
+ 'Upper / lower, 4 days':{'Upper':['Bench press 4×6–8','Chest-supported row 4×8','Overhead press 3×8','Pull-up 3×6–10','Lateral raise 3×15'],'Lower':['Barbell squat 4×6–8','Romanian deadlift 3×8','Leg press 3×12','Leg curl 3×12','Calf raise 4×12']},
+ 'Push / pull / legs':{'Push':['Bench press 4×6–8','Overhead press 3×8','Cable fly 3×12','Lateral raise 3×15','Overhead cable extension 3×12'],'Pull':['Deadlift 3×5','Pull-up 3×6–10','Chest-supported row 3×10','Face pull 3×15','Bayesian curl 3×12'],'Legs':['Hack squat 4×8–10','Romanian deadlift 3×8','Bulgarian split squat 3×10','Leg curl 3×12','Hanging leg raise 3×12']}};
+function drawPlan(){
+  $('planBody').innerHTML=Object.entries(PLANS[$('plan').value]).map(([d,list])=>`<details class="card"><summary>${d}</summary>${list.map(s=>{const i=s.lastIndexOf(' '),n=s.slice(0,i);return `<div class="ex"><b>${n}</b> <small>${s.slice(i+1)}</small>${video(EX[n].v,n)} <button data-log="${n}" style="float:right">Log it</button><div style="clear:both"></div></div>`}).join('')}</details>`).join('');
+}
+function drawPoses(){
+  $('poses').innerHTML=[['Posing lesson','ZDy-fApLQ4k','Lee Labrada. Start here.'],['Side chest','Z-DvXUks_HA','Samson Dauda and Antonny Cordeiro. Lift the chest, clasp hands, flex the front calf.'],['Back double biceps','dnMfDTZ6eQo','Alberto Nuñez. Lean back slightly and squeeze the shoulder blades.']].map(([n,v,c])=>`<div class="card"><h3>${n}</h3><small>${c}</small>${video(v,n)}</div>`).join('')+'<div class="card"><h3>Other mandatory poses</h3><small><b>Front double biceps:</b> elbows high, abs tight.<br><b>Front lat spread:</b> fists on waist, drive elbows forward.<br><b>Back lat spread:</b> spread wide, flex one calf.<br><b>Side triceps:</b> lock the near arm against your side.<br><b>Abdominals and thigh:</b> hands behind head, one leg forward, exhale.<br><b>Most muscular:</b> lean in and squeeze everything.</small></div>';
+}
+function row(main,sub,right,kind,id){return `<div class="row"><span>${main}<br><small>${sub}</small></span><span style="white-space:nowrap">${right} <button class="x" data-del="${kind}" data-id="${esc(id)}" aria-label="Delete entry">✕</button></span></div>`}
+const tile=(label,val,sub='')=>`<div class="card" style="margin:0"><small>${label}</small><div class="num">${val}</div><small>${sub}</small></div>`;
+const between=(a,b)=>db.lift.filter(x=>x.d>=iso(a)&&x.d<=iso(b));
+const vol=l=>l.reduce((t,x)=>t+x.w*x.r*x.s,0);
+const delta=(now,old,unit='')=>!old?'no earlier data':`<span class="${now>=old?'up':'down'}">${now>=old?'▲':'▼'} ${fmt(Math.abs(now-old))}${unit}</span>`;
+
+function render(){
+  const d=day(),today=iso(new Date()),me=db.me;
+  $('dayLabel').textContent=d===today?'Today':parse(d).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+  $('next').disabled=d>=today;
+  $('hello').textContent=me.name?`${me.name}'s load`:"Today's load";
+  const food=db.food.filter(x=>x.d===d),tot={k:0,p:0,c:0,f:0,fi:0};
+  food.forEach(x=>{for(const k in tot)tot[k]+=x[k]*x.q});
+  $('eaten').textContent=fmt(tot.k);
+  $('goalText').textContent=tot.k>me.k?`kcal · ${fmt(tot.k-me.k)} over your ${fmt(me.k)}`:`kcal eaten · ${fmt(me.k-tot.k)} left of ${fmt(me.k)}`;
+  const on=Math.min(10,Math.round(tot.k/me.k*10))||0;
+  $('barbell').className='bar'+(tot.k>me.k?' over':'');
+  $('barbell').innerHTML='<div class="grip"></div><div class="collar"></div><div class="sleeve">'+Array.from({length:10},(_,i)=>`<div class="plate${i<on?' on':''}"></div>`).join('')+'</div>';
+  $('macros').innerHTML=[['Protein','p','var(--blue)'],['Carbs','c','var(--yellow)'],['Fat','f','var(--white)'],['Fiber','fi','var(--green)']].map(([n,k,col])=>`<div class="card" style="margin:0"><small>${n}</small><div class="num">${fmt(tot[k])}<small> / ${fmt(me[k])} g</small></div><div class="meter"><i style="width:${Math.min(100,tot[k]/(me[k]||1)*100)}%;background:${col}"></i></div></div>`).join('');
+  const burn=db.burn.filter(x=>x.d===d),sum=t=>burn.filter(x=>t.includes(x.type)).reduce((a,x)=>a+x.kcal,0),lift=db.lift.filter(x=>x.d===d);
+  $('stats').innerHTML=tile('Walking burn',fmt(sum(['walk','steps'])),'kcal')+tile('Gym burn',fmt(sum(['gym'])),'kcal')+tile('Weight lifted',fmt(vol(lift)),'kg total')+tile('Sets done',lift.reduce((a,x)=>a+x.s,0));
+  const gl=db.water[d]||0;$('waterText').textContent=`${gl} glass${gl===1?'':'es'} (${gl*250} ml)`;
+  const wk=Object.keys(db.weights).filter(k=>k<=d).sort(),last=wk[wk.length-1];
+  if(last){const diff=+(db.weights[last]-db.weights[wk[0]]).toFixed(1);$('weightText').textContent=`Latest ${db.weights[last]} kg. ${diff>0?'+':''}${diff} kg since your first entry.`}else $('weightText').textContent='No weight entries yet.';
+  const names={walk:'Walking',steps:'Walking',gym:'Gym session'};
+  $('burnList').innerHTML=burn.map(x=>row(names[x.type]||'Activity',`${fmt(x.amt)} ${x.type==='steps'?'steps':'min'}`,fmt(x.kcal)+' kcal','burn',x.id)).join('')||'<p class="dim">No walk or workout logged for this day.</p>';
+  $('foodList').innerHTML=food.map(x=>row(esc(x.n),`${esc(x.meal)} · ${x.q} serving · P ${fmt(x.p*x.q)} C ${fmt(x.c*x.q)} F ${fmt(x.f*x.q)} Fiber ${fmt(x.fi*x.q)}`,fmt(x.k*x.q)+' kcal','food',x.id)).join('')||'<p class="dim">Nothing logged yet. Search a food above to start.</p>';
+  $('liftList').innerHTML=lift.map(x=>row(esc(x.n),`${x.s} set${x.s>1?'s':''} × ${x.r} reps`,x.w?x.w+' kg':'Bodyweight','lift',x.id)).join('')||'<p class="dim">No sets logged for this day.</p>';
+  $('exList').innerHTML=[...new Set([...Object.keys(EX),...db.lift.map(x=>x.n)])].map(n=>`<option value="${esc(n)}">`).join('');
+  // weekly comparison, relative to the selected day
+  const sel=parse(d),mon=monday(sel),cur=between(mon,sel),same=between(add(mon,-7),add(sel,-7)),prev=between(add(mon,-7),add(mon,-1));
+  const sets=l=>l.reduce((a,x)=>a+x.s,0),days=l=>new Set(l.map(x=>x.d)).size;
+  $('weekStats').innerHTML=tile('Lifted',fmt(vol(cur))+' kg',delta(vol(cur),vol(same),' kg'))+tile('Sets',sets(cur),delta(sets(cur),sets(same)))+tile('Gym days',days(cur),delta(days(cur),days(same)))+tile('All of last week',fmt(vol(prev))+' kg');
+  const best=(l,n)=>l.filter(x=>x.n.toLowerCase()===n).sort((a,b)=>b.w-a.w||b.r-a.r)[0];
+  const uniq=[...new Map(cur.map(x=>[x.n.toLowerCase(),x.n])).entries()];
+  $('exProgress').innerHTML='<h3>Best set per exercise</h3>'+(uniq.map(([k,n])=>{
+    const a=best(cur,k),b=best(prev,k);let note='New this week';
+    if(b){const diff=+(a.w-b.w).toFixed(2),rd=a.r-b.r;
+      note=diff?`<span class="${diff>0?'up':'down'}">${diff>0?'▲':'▼'} ${Math.abs(diff)} kg</span>`:rd?`<span class="${rd>0?'up':'down'}">${rd>0?'▲':'▼'} ${Math.abs(rd)} reps</span>`:'Same';}
+    return `<div class="row"><span>${esc(n)}<br><small>Last week: ${b?b.w+' kg × '+b.r:'not done'}</small></span><span style="text-align:right">${a.w} kg × ${a.r}<br><small>${note}</small></span></div>`}).join('')||'<p class="dim">Log a lift to see your progress here.</p>')+'<small>Comparisons above count the same weekdays, so a half-finished week is judged fairly.</small>';
+  const weeks=Array.from({length:8},(_,i)=>{const s=add(mon,(i-7)*7);return{s,v:vol(between(s,i===7?sel:add(s,6)))}}),max=Math.max(1,...weeks.map(w=>w.v));
+  $('chart').innerHTML=weeks.map(w=>`<div>${w.v?(w.v/1000).toFixed(1):''}<i style="height:${w.v/max*80}px"></i>${w.s.getDate()}/${w.s.getMonth()+1}</div>`).join('');
+}
+
+function tab(t){
+  document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!=='s-'+t);
+  document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  stopVideos();window.scrollTo(0,0);
+}
+function fillMe(){const m=db.me;[['mName','name'],['mWt','wt'],['mK','k'],['mP','p'],['mC','c'],['mF','f'],['mFi','fi']].forEach(([i,k])=>$(i).value=m[k])}
+let armed='';
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-tab],[data-del],[data-log],[data-play],[data-group]');if(!t)return;
+  if(t.dataset.play){play(t);return}
+  if(t.dataset.group){group=t.dataset.group;drawVideos();return}
+  if(t.dataset.tab)tab(t.dataset.tab);
+  else if(t.dataset.log){e.preventDefault();$('lName').value=t.dataset.log;tab('gym');$('lW').focus();}
+  else if(armed!==t.dataset.id){armed=t.dataset.id;t.textContent='Delete?';setTimeout(()=>{armed='';t.textContent='✕'},3000);}
+  else{db[t.dataset.del]=db[t.dataset.del].filter(x=>x.id!==t.dataset.id);save();}
+});
+$('prev').onclick=()=>{picked=iso(add(parse(day()),-1));render()};
+$('next').onclick=()=>{const n=iso(add(parse(day()),1));picked=n>=iso(new Date())?null:n;render()};
+$('fSearch').oninput=()=>{found=[];$('oMsg').textContent='';foodOptions()};
+function product(p){const n=p.nutriments||{},v=k=>+n[k+'_100g']||0;
+  if(!p.product_name||n['energy-kcal_100g']==null)return null;
+  const x=[['sugar','sugars',1,'g'],['saturated fat','saturated-fat',1,'g'],['sodium','sodium',1000,'mg']].filter(a=>n[a[1]+'_100g']!=null).map(a=>`${a[0]} ${Math.round(v(a[1])*a[2]*10)/10} ${a[3]}`).join(', ');
+  return{id:'o'+p.code,n:`${p.product_name}${p.brands?' ('+p.brands+')':''}, 100 g`,k:v('energy-kcal'),p:v('proteins'),c:v('carbohydrates'),f:v('fat'),fi:v('fiber'),x};}
+$('online').onclick=async()=>{const q=$('fSearch').value.trim();if(!q){$('oMsg').textContent='Type a name or barcode first.';return}
+  $('oMsg').textContent='Searching…';
+  const fields='code,product_name,brands,nutriments',base='https://world.openfoodfacts.org';
+  try{const r=await fetch(/^\d{8,14}$/.test(q)?`${base}/api/v2/product/${q}.json?fields=${fields}`:`${base}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=20&fields=${fields}`);
+    if(!r.ok&&r.status!==404)throw 1;
+    const j=await r.json();found=(j.products||(j.product?[j.product]:[])).map(product).filter(Boolean);
+    $('oMsg').textContent=found.length?`${found.length} found. One serving = 100 g.`:'Nothing found. Create it below.';foodOptions(found[0]&&found[0].id);
+  }catch(e){$('oMsg').textContent='Online search is unavailable. Try again in a minute.'}};$('fPick').onchange=foodInfo;$('fQty').oninput=foodInfo;
+$('foodForm').onsubmit=e=>{e.preventDefault();const f=allFoods().find(x=>x.id===$('fPick').value);if(!f)return;
+  db.food.push({...f,id:uid(),d:day(),meal:$('fMeal').value,q:+$('fQty').value});$('fQty').value=1;$('fSearch').value='';save();foodOptions(f.id);};
+$('customForm').onsubmit=e=>{e.preventDefault();const id=uid();
+  db.custom.unshift({id,n:$('cName').value.trim()+' (mine)',k:+$('cK').value,p:+$('cP').value,c:+$('cC').value,f:+$('cF').value,fi:+$('cFi').value});
+  e.target.reset();$('fSearch').value='';save();foodOptions(id);e.target.closest('details').open=false;};
+$('bType').onchange=burnFields;
+$('burnForm').onsubmit=e=>{e.preventDefault();const type=$('bType').value,amt=+$('bAmt').value,wt=db.me.wt;
+  const kcal=$('bKcal').value!==''?+$('bKcal').value:type==='steps'?amt*0.04*wt/70:+$('bInt').value*3.5*wt/200*amt;
+  db.burn.push({id:uid(),d:day(),type,amt,kcal:Math.round(kcal)});$('bAmt').value=$('bKcal').value='';save();};
+$('liftForm').onsubmit=e=>{e.preventDefault();const n=$('lName').value.trim();if(!n)return;
+  db.lift.push({id:uid(),d:day(),n,w:+$('lW').value,r:+$('lR').value,s:+$('lS').value});$('lS').value=1;save();};
+$('meForm').onsubmit=e=>{e.preventDefault();db.me={name:$('mName').value.trim(),wt:+$('mWt').value,k:+$('mK').value,p:+$('mP').value,c:+$('mC').value,f:+$('mF').value,fi:+$('mFi').value};save();$('meMsg').textContent='Saved';setTimeout(()=>$('meMsg').textContent='',2000);};
+$('copy').onclick=async()=>{$('backup').value=JSON.stringify(db);
+  try{await navigator.clipboard.writeText($('backup').value);$('bMsg').textContent='Copied. Paste it somewhere safe.'}catch(e){$('backup').select();$('bMsg').textContent='Select the text above and copy it.'}};
+let sure=false;
+$('restore').onclick=()=>{let d;try{d=clean(JSON.parse($('backup').value))}catch(e){$('bMsg').textContent='That is not a complete backup. Paste the whole text.';return}
+  if(!sure){sure=true;$('bMsg').textContent='This replaces your current logs. Tap Restore again to confirm.';return}
+  sure=false;db=d;locked=false;save();fillMe();foodOptions();$('bMsg').textContent='Restored.'};
+$('backup').oninput=()=>sure=false;
+$('plan').innerHTML=Object.keys(PLANS).map(n=>`<option>${n}</option>`).join('');
+$('plan').onchange=drawPlan;
+drawVideos();drawPoses();
+$('wPlus').onclick=()=>{db.water[day()]=(db.water[day()]||0)+1;save()};
+$('wMinus').onclick=()=>{db.water[day()]=Math.max(0,(db.water[day()]||0)-1);save()};
+$('weightForm').onsubmit=e=>{e.preventDefault();const w=+$('wToday').value;db.weights[day()]=w;const latest=Object.keys(db.weights).sort().pop();db.me.wt=db.weights[latest];$('wToday').value='';save();fillMe();};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+load();fillMe();burnFields();foodOptions();drawPlan();render();
+</script>
+<script type="module" src="cloud.js"></script>
+</body>
+</html>
