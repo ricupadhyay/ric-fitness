@@ -147,12 +147,14 @@ section[hidden]{display:none}
 .vid{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;margin:8px 0;background:#000;overflow:hidden}
 .vid img,.vid iframe{width:100%;height:100%;border:0;object-fit:cover;display:block}
 .vid span{position:absolute;inset:0;margin:auto;width:62px;height:44px;border-radius:12px;background:var(--red);display:grid;place-items:center;color:#fff}
-.yt{color:var(--dim);font-size:13px}
+.yt{color:var(--dim);font-size:13px}.box{margin-top:2px}
+.strip{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px}.strip button{flex:0 0 72px;padding:0 0 2px;font-size:12px}.strip img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;border-radius:8px 8px 0 0}
 details summary{cursor:pointer;font-weight:600}
 .ex{padding:10px 0;border-bottom:1px solid var(--steel)}.ex:last-child{border:0}
 </style>
 <section id="s-learn" hidden>
   <h2>Exercise videos</h2>
+  <input id="vSearch" type="search" placeholder="Search exercises" aria-label="Search exercises" style="margin-bottom:8px">
   <div id="chips" class="chips"></div>
   <div id="videos"></div>
   <h2>Workout plans</h2>
@@ -261,42 +263,92 @@ function burnFields(){
   $('bInt').innerHTML=(EFFORT[t]||[]).map(([n,m],i)=>`<option value="${m}"${i===1?' selected':''}>${n}</option>`).join('');
 }
 
-// name|group|YouTube id|creator|form cue
-const EX=Object.fromEntries(`Bench press|Chest|ptpmRrzRtWQ|Jeff Nippard|Feet planted, shoulder blades pinned, touch the chest under control.
-Upper chest press|Chest|-iWjdKWNpNg|Jeff Nippard|Keep shoulder blades back and use a controlled lower.
-Cable fly|Chest|ETtXO4FW1EU||Soft elbows, hug wide and squeeze.
-Pull-up|Back|Hdc7Mw6BIEE|Jeff Nippard|Start from a dead hang and pull your chest up.
-Lat pulldown|Back|O94yEoGXtBY|Jeff Nippard|Drive elbows down without swinging.
-Dumbbell row|Back|djKXLt7kv7Q|Jeff Nippard|Keep your torso still and pull toward the hip.
-Chest-supported row|Back|gdoaioGPXfE||Chest stays on the pad.
-Deadlift|Back|VL5Ab0T07e4|Jeff Nippard|Pull the slack out first and keep the bar close.
-Sumo deadlift|Back|XsrD5y8EIKU|Jeff Nippard|Knees out, chest up as the bar leaves the floor.
-Overhead press|Shoulders|_RlRDWO2jfg|Jeff Nippard|Squeeze glutes and abs, press up and slightly back.
-Lateral raise|Shoulders|ssAo_xwFt5c||Lead with the elbows.
-Face pull|Shoulders|0Po47vvj9g4||Pull to your forehead with elbows high.
-Shoulder exercise rankings|Shoulders|SgyUoY0IZ7A|Jeff Nippard|Compare 20 options before you pick one.
-Barbell squat|Legs|PPmvh7gBTi0|Jeff Nippard|Brace first, keep the bar over mid-foot.
-Romanian deadlift|Legs|_oyxCn2iSjU|Jeff Nippard|Soft knees, hips back until hamstrings stretch.
-Bulgarian split squat|Legs|-4LVK1crLSw|Dr. Aaron Horschig|Front foot far enough forward to sit straight down.
-Hack squat|Legs|-lAnEGH2blE||Keep your back flat on the pad.
-Leg press|Legs|Z7W8bA-_WZA||Do not let your hips lift off the pad.
-Leg curl|Legs|sjbUrPPCGTo||Full stretch to full squeeze.
-Hip thrust|Legs|gr8O0iEIWVo||Tuck your chin and squeeze at the top.
-Calf raise|Legs|4HQ8Am9IuME||Pause in the deep stretch.
-Bayesian curl|Arms|aeS38n_Ht6A||Elbow stays behind your body.
-Hammer curl|Arms|CFBZ4jN1CMI||Palms face each other, no swinging.
-Triceps pushdown|Arms|w_viR9hVi4A||Elbows pinned by your sides.
-Skull crusher|Arms|TKwgxRb5Ao8||Upper arms stay still.
-Overhead cable extension|Arms|ny7Xx1CYkVg||Stretch fully behind your head.
-Hanging leg raise|Abs|zll3yV6hLcg||Curl your pelvis up, avoid swinging.
-Cable crunch|Abs|kc0PRn372lo||Curl your spine, keep hips still.`.split('\n').map(l=>{const [n,g,v,by,cue]=l.split('|');return[n,{g,v,by,cue}]}));
-let group='Chest';
-const video=(id,title)=>`<button class="vid" data-play="${id}" data-title="${title}" aria-label="Play ${title}"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy"><span>▶</span></button><a class="yt" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">Not playing? Open in YouTube</a>`;
-function stopVideos(){document.querySelectorAll('.vid iframe').forEach(f=>{const b=f.parentElement;b.innerHTML=b.dataset.html})}
-function play(b){stopVideos();b.dataset.html=b.innerHTML;b.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${b.dataset.play}?autoplay=1&playsinline=1&rel=0" title="${b.dataset.title}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}
+// name|group|form cue|YouTube ids (the first one is shown first)
+const EX=Object.fromEntries(`Bench press|Chest|Feet planted, shoulder blades pinned.|ptpmRrzRtWQ,injgcGPR3sE
+Upper chest press|Chest|Shoulder blades back, controlled lower.|-iWjdKWNpNg,7USunyFGITk
+Incline dumbbell press|Chest|Bench at a low incline, lower with control.|sh5ZsRpEZCw,_NrQUYg7Nlc,QEY2z5LtB9Y,SMO17ItT5Wc,O1ht_4IZtLs,u54j9ke2ybA,vfwY3B3Y1yg
+Cable fly|Chest|Soft elbows, hug wide and squeeze.|ETtXO4FW1EU,wDJozUD0bnQ
+Pec deck fly|Chest|Back on the pad, chest high.|Dbly77Jgbo8,3jYo5cMU3d4,mEBBK9_vuJg,CRroep849bU,-DZXcuPi4vk,vX1Cdmf8O-E
+Chest dip|Chest|Lean forward and go only as deep as your shoulders allow.|yN6Q1UI_xkE,Rs7inDV-tPY,Qzazduk0Y3U,KsPXWCd_xLQ,t2hRyRKOoNw
+Push-up|Chest|Body in one straight line.|i9sTjhN4Z3M,gzVuCtsxPWE,M7fWdJlDxPQ
+Pull-up|Back|Start from a dead hang.|Hdc7Mw6BIEE
+Lat pulldown|Back|Drive elbows down without swinging.|O94yEoGXtBY,QuSqYj7tFbI
+Straight-arm pulldown|Back|Arms nearly straight, pull with your lats.|o6LIKji8TCk,duHQk2PxNos,3ikjqmJZ0U8,iyJ15x6yMEw
+Seated cable row|Back|Chest up, pull to your stomach.|vwHG9Jfu4sw,hlJVBtgDI5k
+Dumbbell row|Back|Torso still, pull toward the hip.|djKXLt7kv7Q,ro2vfHfD0DQ
+Barbell row|Back|Hinge and hold your torso still.|A1tmBJKKfVs
+T-bar row|Back|Do not stand up with the weight.|hYo72r8Ivso,j3Igk5nyZE4,TyLoy3n_a10,BbBR3v2UShw,6wH5XVwBtbo,hN7aHPE9auo
+Chest-supported row|Back|Chest stays on the pad.|gdoaioGPXfE,FU6YQawma2Q,tHNOA-FH5PI
+Deadlift|Back|Pull the slack out first, bar close.|VL5Ab0T07e4,9popgktCkyA,pWybO8rWuLI
+Sumo deadlift|Back|Knees out, chest up.|XsrD5y8EIKU
+Overhead press|Shoulders|Squeeze glutes and abs.|_RlRDWO2jfg
+Arnold press|Shoulders|Rotate the dumbbells as you press.|ris9tKqMwgU,p6X2KwlLHO4,X60-yTMOJfw,90PYXT3kH7Q,rymXJ6ecAJE
+Lateral raise|Shoulders|Lead with the elbows.|ssAo_xwFt5c,zjSNTFwPhus,6a-sO62TN5E,SgyUoY0IZ7A
+Rear delt fly|Shoulders|Hinge forward, move from the shoulders.|-eUN58d8Vdo,Q8FGNiPm9KI,LsT-bR_zxLo,9WpNWAM782Y,EA7u4Q_8HQ0
+Face pull|Shoulders|Pull to your forehead, elbows high.|0Po47vvj9g4
+Barbell squat|Legs|Brace first, bar over mid-foot.|PPmvh7gBTi0
+Goblet squat|Legs|Hold the weight close, chest tall.|9W5KAqHfDe8,gm4ln6PO4rc,3O77G_yiFUw,JO7D6GJ98wY,0OWbS1WiUGU,jZOvxOKYUFc
+Hack squat|Legs|Back flat on the pad.|-lAnEGH2blE,ysAjny_Cbd8,bhfyY8F8F24
+Leg press|Legs|Hips stay on the pad.|Z7W8bA-_WZA,O3Gnz4X0OaY
+Walking lunge|Legs|Long step, knee tracks over toes.|_p_K5U9_mHs,4XNQd5H0U0U,BenhAbJiTsw,YYWhkctnP2o
+Bulgarian split squat|Legs|Front foot far enough forward.|-4LVK1crLSw,hiLF_pF3EJM,2YhcpVkhrH4,IVSrQD9BqSQ,R1rK9kPxtM4
+Romanian deadlift|Legs|Soft knees, hips back.|_oyxCn2iSjU,8tm3JW1UpAs
+Leg curl|Legs|Full stretch to full squeeze.|sjbUrPPCGTo
+Hip thrust|Legs|Chin tucked, squeeze at the top.|gr8O0iEIWVo,23nVTEiO8iQ,rneQGh3-72Q
+Glute kickback|Legs|Move from the hip, not the lower back.|VSgMyiOu0uE,SqO-VUEak2M,feIvX8MEPhI
+Calf raise|Legs|Pause in the deep stretch.|4HQ8Am9IuME,ndQc4mz4mBU,7ti1VEuyyBQ
+Kettlebell swing|Legs|Snap your hips, arms just guide.|7D-rBs63bOM,J5Bs1Q6s8zk
+Incline dumbbell curl|Arms|Elbows stay back.|rAx_tf13V5k,t24mTZKfpGg,zg3goGwXNMA
+Preacher curl|Arms|Upper arm stays on the pad.|Fl8C_-E0Pig,P_Io4eFRFzI,lLmYH1bOIz4
+Bayesian curl|Arms|Elbow stays behind your body.|aeS38n_Ht6A,teiR8q8nCE8,8PXe7YNOfb4,sN6nPKnBun0
+Hammer curl|Arms|No swinging.|CFBZ4jN1CMI,4BRAf2BajWw,l5o51mO9jFw,zC3nLlEvin4
+Close-grip bench press|Arms|Hands just inside shoulder width.|UYJsFzqdgK4,DzA2xZhDGeo,My4YIru4P6Q,q88BGHUlOaU
+Triceps pushdown|Arms|Elbows pinned by your sides.|w_viR9hVi4A,K--j4Qh9d2s,XJn_JbSnizE
+Skull crusher|Arms|Upper arms stay still.|TKwgxRb5Ao8,tj81tVq3wLo,nLT48r7IWzU,sDxcKjCqXAo
+Overhead cable extension|Arms|Stretch fully behind your head.|ny7Xx1CYkVg
+Hanging leg raise|Abs|Curl the pelvis up, no swinging.|zll3yV6hLcg,q6pqNDXmvIU
+Cable crunch|Abs|Curl your spine, hips still.|kc0PRn372lo
+Ab wheel and plank|Abs|Ribs down, do not let your lower back sag.|1G0y8D5rFDc,PK4n7qJpOhM
+Russian twist|Abs|Rotate your chest, not just your arms.|_0-9GTnmQZ4,DF0sPfwys_g,fCHFQTBqm-U,NrBUdmJSTXk`.split('\n').map(l=>{const [n,g,cue,v]=l.split('|');return[n,{g,cue,v:v.split(',')}]}));
+let group='Chest',player=null,bad=new Set();
+try{bad=new Set(JSON.parse(localStorage.getItem('ricfitness.bad')||'[]'))}catch(e){}
+const good=list=>list.filter(id=>!bad.has(id));
+const thumb=id=>`https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+// box = one screen plus small thumbnails for the other videos of the same exercise
+function video(list,title){
+  const ids=good(list).length?good(list):list;
+  return `<div class="box" data-ids="${ids.join(',')}" data-title="${title}"><button class="vid" data-play="${ids[0]}" aria-label="Play ${title}"><img src="${thumb(ids[0])}" alt="" loading="lazy"><span>▶</span></button>${ids.length>1?`<div class="strip">${ids.map((id,n)=>`<button data-play="${id}" aria-label="Video ${n+1}"><img src="${thumb(id)}" alt="" loading="lazy">${n+1}</button>`).join('')}</div>`:''}<a class="yt" href="https://www.youtube.com/watch?v=${ids[0]}" target="_blank" rel="noopener">Open in YouTube</a></div>`;
+}
+let api;
+function loadApi(){return api||(api=new Promise((ok,no)=>{window.onYouTubeIframeAPIReady=ok;const t=document.createElement('script');t.src='https://www.youtube.com/iframe_api';t.onerror=()=>{api=null;t.remove();no()};document.head.append(t)}))}
+function stopVideos(){if(!player)return;const {box,p}=player;player=null;try{p&&p.destroy()}catch(e){}
+  const b=box.querySelector('.vid');b.innerHTML=`<img src="${thumb(b.dataset.play)}" alt=""><span>▶</span>`}
+async function play(el){
+  const box=el.closest('.box'),id=el.dataset.play;stopVideos();
+  const screen=box.querySelector('.vid');screen.dataset.play=id;screen.innerHTML='<div></div>';
+  box.querySelector('.yt').href='https://www.youtube.com/watch?v='+id;
+  const mine=player={box,p:null};
+  try{await loadApi()}catch(e){if(player===mine){stopVideos();warn('Videos need an internet connection.')}return}
+  if(player!==mine)return;
+  mine.p=new YT.Player(screen.firstChild,{videoId:id,host:'https://www.youtube-nocookie.com',playerVars:{autoplay:1,playsinline:1,rel:0},events:{onError:e=>{if(player===mine&&[100,101,150].includes(e.data))skip(box,id)}}});
+}
+// a video that is gone or blocked is dropped, and the next one plays
+function skip(box,id){
+  bad.add(id);try{localStorage.setItem('ricfitness.bad',JSON.stringify([...bad]))}catch(e){}
+  const rest=box.dataset.ids.split(',').filter(x=>x!==id&&!bad.has(x));
+  stopVideos();
+  if(!rest.length){box.innerHTML=`<p class="dim">No video plays here right now.</p><a class="yt" href="https://www.youtube.com/results?search_query=${encodeURIComponent(box.dataset.title+' form')}" target="_blank" rel="noopener">Search YouTube</a>`;return}
+  const holder=document.createElement('div');holder.innerHTML=video(rest,box.dataset.title);const next=holder.firstChild;box.replaceWith(next);play(next.querySelector('.vid'));
+}
+// removed videos come back with a tiny grey placeholder picture
+document.addEventListener('load',e=>{const img=e.target;if(img.tagName!=='IMG'||img.naturalWidth!==120)return;
+  const btn=img.closest('[data-play]'),box=btn&&btn.closest('.box');if(!box)return;
+  const id=btn.dataset.play;if(btn.classList.contains('vid')){const rest=box.dataset.ids.split(',').filter(x=>x!==id);if(rest.length){bad.add(id);const h=document.createElement('div');h.innerHTML=video(rest,box.dataset.title);box.replaceWith(h.firstChild)}}else btn.remove();},true);
 function drawVideos(){
-  $('chips').innerHTML=[...new Set(Object.values(EX).map(x=>x.g))].map(g=>`<button data-group="${g}" aria-pressed="${g===group}">${g}</button>`).join('');
-  $('videos').innerHTML=Object.entries(EX).filter(([,x])=>x.g===group).map(([n,x])=>`<div class="card"><h3>${n}</h3><small>${x.by?x.by+' · ':''}${x.cue}</small>${video(x.v,n)}${n.includes('rankings')?'':` <button data-log="${n}" style="float:right">Log it</button>`}</div>`).join('');
+  stopVideos();
+  const q=$('vSearch').value.trim().toLowerCase();
+  $('chips').innerHTML=[...new Set(Object.values(EX).map(x=>x.g))].map(g=>`<button data-group="${g}" aria-pressed="${!q&&g===group}">${g}</button>`).join('');
+  $('videos').innerHTML=Object.entries(EX).filter(([n,x])=>q?n.toLowerCase().includes(q):x.g===group).map(([n,x])=>`<div class="card"><h3>${n}</h3><small>${x.cue}</small>${video(x.v,n)}<button data-log="${n}" style="float:right">Log it</button><div style="clear:both"></div></div>`).join('')||'<p class="dim">No exercise by that name.</p>';
 }
 const PLANS={
  'Full body, 3 days (beginner)':{'Day A':['Barbell squat 3×6–8','Bench press 3×6–8','Dumbbell row 3×8–10','Hammer curl 2×10–12'],'Day B':['Deadlift 3×5','Overhead press 3×6–8','Lat pulldown 3×8–10','Triceps pushdown 2×10–12'],'Day C':['Leg press 3×10–12','Upper chest press 3×8–10','Romanian deadlift 3×8–10','Lateral raise 3×12–15']},
@@ -306,7 +358,7 @@ function drawPlan(){
   $('planBody').innerHTML=Object.entries(PLANS[$('plan').value]).map(([d,list])=>`<details class="card"><summary>${d}</summary>${list.map(s=>{const i=s.lastIndexOf(' '),n=s.slice(0,i);return `<div class="ex"><b>${n}</b> <small>${s.slice(i+1)}</small>${video(EX[n].v,n)} <button data-log="${n}" style="float:right">Log it</button><div style="clear:both"></div></div>`}).join('')}</details>`).join('');
 }
 function drawPoses(){
-  $('poses').innerHTML=[['Posing lesson','ZDy-fApLQ4k','Lee Labrada. Start here.'],['Side chest','Z-DvXUks_HA','Samson Dauda and Antonny Cordeiro. Lift the chest, clasp hands, flex the front calf.'],['Back double biceps','dnMfDTZ6eQo','Alberto Nuñez. Lean back slightly and squeeze the shoulder blades.']].map(([n,v,c])=>`<div class="card"><h3>${n}</h3><small>${c}</small>${video(v,n)}</div>`).join('')+'<div class="card"><h3>Other mandatory poses</h3><small><b>Front double biceps:</b> elbows high, abs tight.<br><b>Front lat spread:</b> fists on waist, drive elbows forward.<br><b>Back lat spread:</b> spread wide, flex one calf.<br><b>Side triceps:</b> lock the near arm against your side.<br><b>Abdominals and thigh:</b> hands behind head, one leg forward, exhale.<br><b>Most muscular:</b> lean in and squeeze everything.</small></div>';
+  $('poses').innerHTML=[['Front double biceps','TgqynNtxroY,LgNvlka95NE,2I7tcC81550,SaAE8tR7MhY,PqkikN3OXPQ','Elbows high, abs tight.'],['Front lat spread','RLT7zJGXiho,5LbEcqBc-7c','Fists on waist, drive elbows forward.'],['Side chest','Z-DvXUks_HA,BtQ7hKjS8I8,Ou8imMaRV0Y','Lift the chest, clasp hands.'],['Back double biceps','dnMfDTZ6eQo,ibqpxMdOUZg,eF4N_YvAoSk','Lean back slightly, squeeze the shoulder blades.'],['Abs and thighs','DM33RbGRyZw','Hands behind head, one leg forward, exhale.'],['All poses and routine','ZDy-fApLQ4k,1VXWCD6Kr3E,HJKTOh7ukns','Lee Labrada lesson first. Video 3 is in German.']].map(([n,v,c])=>`<div class="card"><h3>${n}</h3><small>${c}</small>${video(v.split(','),n)}</div>`).join('');
 }
 function row(main,sub,right,kind,id){return `<div class="row"><span>${main}<br><small>${sub}</small></span><span style="white-space:nowrap">${right} <button class="x" data-del="${kind}" data-id="${esc(id)}" aria-label="Delete entry">✕</button></span></div>`}
 const tile=(label,val,sub='')=>`<div class="card" style="margin:0"><small>${label}</small><div class="num">${val}</div><small>${sub}</small></div>`;
@@ -362,8 +414,8 @@ let armed='';
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-tab],[data-del],[data-log],[data-play],[data-group]');if(!t)return;
   if(t.dataset.play){play(t);return}
-  if(t.dataset.group){group=t.dataset.group;drawVideos();return}
-  if(t.dataset.tab)tab(t.dataset.tab);
+  if(t.dataset.group){group=t.dataset.group;$('vSearch').value='';drawVideos();return}
+  if(t.dataset.tab){tab(t.dataset.tab);if(t.dataset.tab==='learn')loadApi().catch(()=>{})}
   else if(t.dataset.log){e.preventDefault();$('lName').value=t.dataset.log;tab('gym');$('lW').focus();}
   else if(armed!==t.dataset.id){armed=t.dataset.id;t.textContent='Delete?';setTimeout(()=>{armed='';t.textContent='✕'},3000);}
   else{db[t.dataset.del]=db[t.dataset.del].filter(x=>x.id!==t.dataset.id);save();}
@@ -404,7 +456,7 @@ $('restore').onclick=()=>{let d;try{d=clean(JSON.parse($('backup').value))}catch
 $('backup').oninput=()=>sure=false;
 $('plan').innerHTML=Object.keys(PLANS).map(n=>`<option>${n}</option>`).join('');
 $('plan').onchange=drawPlan;
-drawVideos();drawPoses();
+drawVideos();drawPoses();$('vSearch').oninput=drawVideos;
 $('wPlus').onclick=()=>{db.water[day()]=(db.water[day()]||0)+1;save()};
 $('wMinus').onclick=()=>{db.water[day()]=Math.max(0,(db.water[day()]||0)-1);save()};
 $('weightForm').onsubmit=e=>{e.preventDefault();const w=+$('wToday').value;db.weights[day()]=w;const latest=Object.keys(db.weights).sort().pop();db.me.wt=db.weights[latest];$('wToday').value='';save();fillMe();};
